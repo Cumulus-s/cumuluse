@@ -56,7 +56,14 @@ def _detect_claude() -> CliDetection:
     }
 
 
-def command_for_prompt(engine: AgentEngine, prompt: str, session_id: str) -> list[str]:
+def command_for_prompt(
+    engine: AgentEngine,
+    prompt: str,
+    session_id: str,
+    model: str | None = None,
+    reasoning_effort: str | None = None,
+    permissions: str | None = None,
+) -> list[str]:
     if engine == "claude":
         return [
             "claude",
@@ -69,7 +76,15 @@ def command_for_prompt(engine: AgentEngine, prompt: str, session_id: str) -> lis
             "--session-id",
             session_id,
         ]
-    return ["codex", "exec", "--json", prompt]
+    argv = ["codex", "exec", "--json"]
+    if model:
+        argv.extend(["--model", model])
+    if reasoning_effort:
+        argv.extend(["-c", f'model_reasoning_effort="{reasoning_effort}"'])
+    if permissions:
+        argv.extend(["-c", f'default_permissions="{permissions}"'])
+    argv.append(prompt)
+    return argv
 
 
 def _run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:

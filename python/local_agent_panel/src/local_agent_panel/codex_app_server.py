@@ -80,10 +80,12 @@ class CodexAppServerAdapter:
             self.store.add_event(self.run_id, "codex.requirements.failed", str(exc), source="codex.app_server")
             return None
 
-    async def start_thread(self, cwd: str, model: str | None = None) -> str:
+    async def start_thread(self, cwd: str, model: str | None = None, permissions: str | None = None) -> str:
         params: dict[str, Any] = {"cwd": cwd, "serviceName": "local-agent-panel"}
         if model:
             params["model"] = model
+        if permissions:
+            params["config"] = {"default_permissions": permissions}
         result = await self.request("thread/start", params)
         thread = result.get("thread") if isinstance(result, dict) else None
         thread_id = thread.get("id") if isinstance(thread, dict) else None
@@ -92,7 +94,15 @@ class CodexAppServerAdapter:
         self.store.record_thread(self.run_id, thread_id, thread)
         return str(thread_id)
 
-    async def start_turn(self, thread_id: str, prompt: str, cwd: str, files: list[dict[str, Any]] | None = None) -> str:
+    async def start_turn(
+        self,
+        thread_id: str,
+        prompt: str,
+        cwd: str,
+        files: list[dict[str, Any]] | None = None,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> str:
         prompt_with_files = prompt
         if files:
             file_lines = "\n".join(
@@ -100,13 +110,18 @@ class CodexAppServerAdapter:
                 for file in files
             )
             prompt_with_files = f"{prompt}\n\nAttached local source files:\n{file_lines}"
+        params: dict[str, Any] = {
+            "threadId": thread_id,
+            "cwd": cwd,
+            "input": [{"type": "text", "text": prompt_with_files}],
+        }
+        if model:
+            params["model"] = model
+        if reasoning_effort:
+            params["effort"] = reasoning_effort
         result = await self.request(
             "turn/start",
-            {
-                "threadId": thread_id,
-                "cwd": cwd,
-                "input": [{"type": "text", "text": prompt_with_files}],
-            },
+            params,
         )
         turn = result.get("turn") if isinstance(result, dict) else None
         turn_id = turn.get("id") if isinstance(turn, dict) else None

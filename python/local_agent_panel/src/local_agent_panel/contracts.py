@@ -64,6 +64,11 @@ class PanelRun(TypedDict, total=False):
     engine: AgentEngine
     status: PanelRunStatus
     cwd: str
+    model: str | None
+    reasoningEffort: str | None
+    permissions: str | None
+    fileScope: dict[str, Any] | None
+    scopedWorkspace: dict[str, Any] | None
     sourceFiles: list[SourceFile]
     stages: list[dict[str, Any]]
     packages: list[dict[str, Any]]

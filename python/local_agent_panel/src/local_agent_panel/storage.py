@@ -70,6 +70,10 @@ class AgentPanelStore:
         engine: AgentEngine = "codex",
         cwd: str | None = None,
         source_file_ids: Iterable[str] = (),
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+        permissions: str | None = None,
+        file_scope: dict[str, Any] | None = None,
         dry_run: bool = True,
     ) -> PanelRun:
         if not request.strip():
@@ -95,6 +99,11 @@ class AgentPanelStore:
             "engine": engine,
             "status": status,
             "cwd": str(Path(cwd or self.project_root).resolve()),
+            "model": model,
+            "reasoningEffort": reasoning_effort,
+            "permissions": permissions,
+            "fileScope": file_scope,
+            "scopedWorkspace": None,
             "sourceFiles": run_files,
             "stages": [
                 {"id": "source-inventory", "label": "Source inventory", "owner": "local-agent-panel", "status": "ready", "output": "Files stored and hashed."},
@@ -124,6 +133,48 @@ class AgentPanelStore:
         if row is None:
             raise KeyError(run_id)
         return json.loads(row[0])
+
+    def set_run_scoped_workspace(self, run_id: str, scoped_workspace: dict[str, Any]) -> PanelRun:
+        run = self.get_run(run_id)
+        run["scopedWorkspace"] = scoped_workspace
+        run["updatedAt"] = utc_now()
+        with self._connect() as conn:
+            conn.execute("UPDATE runs SET data = ?, status = ? WHERE id = ?", (json.dumps(run), run["status"], run_id))
+        return run
+
+    def update_run_scoped_workspace(self, run_id: str, **updates: Any) -> PanelRun:
+        run = self.get_run(run_id)
+        scoped_workspace = dict(run.get("scopedWorkspace") or {})
+        scoped_workspace.update(updates)
+        run["scopedWorkspace"] = scoped_workspace
+        run["updatedAt"] = utc_now()
+        with self._connect() as conn:
+            conn.execute("UPDATE runs SET data = ?, status = ? WHERE id = ?", (json.dumps(run), run["status"], run_id))
+        return run
+
+    def update_run_request(self, run_id: str, request: str) -> PanelRun:
+        run = self.get_run(run_id)
+        run["request"] = request
+        run["updatedAt"] = utc_now()
+        with self._connect() as conn:
+            conn.execute("UPDATE runs SET data = ?, status = ? WHERE id = ?", (json.dumps(run), run["status"], run_id))
+        return run
+
+    def update_run_codex_options(
+        self,
+        run_id: str,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+        permissions: str | None = None,
+    ) -> PanelRun:
+        run = self.get_run(run_id)
+        run["model"] = model
+        run["reasoningEffort"] = reasoning_effort
+        run["permissions"] = permissions
+        run["updatedAt"] = utc_now()
+        with self._connect() as conn:
+            conn.execute("UPDATE runs SET data = ?, status = ? WHERE id = ?", (json.dumps(run), run["status"], run_id))
+        return run
 
     def set_run_status(self, run_id: str, status: PanelRunStatus, message: str | None = None) -> PanelRun:
         run = self.get_run(run_id)
